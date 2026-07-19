@@ -7,6 +7,14 @@
 
 ARG BASE_IMAGE=quay.io/sclorg/python-312-c9s:c9s
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.8.19
+ARG MIMALLOC_VERSION=v3.2.8
+
+FROM ${BASE_IMAGE} AS mimalloc
+ARG MIMALLOC_VERSION
+USER 0
+RUN dnf install -y --best --nodocs --setopt=install_weak_deps=False gcc gcc-c++ make cmake git \
+    && git clone --depth 1 --branch ${MIMALLOC_VERSION} https://github.com/microsoft/mimalloc.git /opt/mimalloc \
+    && cmake -S /opt/mimalloc -B /opt/mimalloc/out && make -C /opt/mimalloc/out
 
 FROM ${UV_IMAGE} AS uv_stage
 
@@ -19,7 +27,8 @@ ARG UV_SYNC_EXTRA_ARGS="--no-group pypi --group rocm --no-extra flash-attn"
 USER 0
 WORKDIR /opt/app-root/src
 
-# ponytail: skipped upstream's mimalloc stage (LD_PRELOAD perf tweak), add back if allocator throughput matters.
+COPY --from=mimalloc /opt/mimalloc/out/libmimalloc.so /usr/local/lib/libmimalloc.so
+
 RUN dnf -y install --best --nodocs --setopt=install_weak_deps=False dnf-plugins-core git \
     && git clone --depth 1 --branch "v${VERSION}" https://github.com/docling-project/docling-serve.git . \
     && dnf config-manager --enable crb \
@@ -53,4 +62,5 @@ RUN HF_HUB_DOWNLOAD_TIMEOUT=90 HF_HUB_ETAG_TIMEOUT=90 \
 
 EXPOSE 5001
 
+ENV LD_PRELOAD=/usr/local/lib/libmimalloc.so
 CMD ["docling-serve", "run"]
