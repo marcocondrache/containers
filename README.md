@@ -1,161 +1,46 @@
 <div align="center">
 
-## Containers
+## Container Images
 
-_An opinionated collection of container images_
+_A Collection of Container Images Optimized for use in Kubernetes_
 
 </div>
 
 <div align="center">
 
-![GitHub Repo stars](https://img.shields.io/github/stars/home-operations/containers?style=for-the-badge)
-![GitHub forks](https://img.shields.io/github/forks/home-operations/containers?style=for-the-badge)
-![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/home-operations/containers/release.yaml?style=for-the-badge&label=Release)
+![GitHub Repo stars](https://img.shields.io/github/stars/marcocondrache/containers?style=for-the-badge)
+![GitHub forks](https://img.shields.io/github/forks/marcocondrache/containers?style=for-the-badge)
 
 </div>
 
-Welcome to our container images! If you are looking for a container, start by [browsing the GitHub Packages page for this repository's packages](https://github.com/orgs/home-operations/packages?repo_name=containers).
+---
 
-## Mission Statement
+## About
 
-Our goal is to provide [semantically versioned](https://semver.org/), [rootless](https://rootlesscontaine.rs/), and [multi-architecture](https://www.docker.com/blog/multi-arch-build-and-images-the-simple-way/) containers for various applications.
+This repo contains a collection of container images which are optimized for use in Kubernetes, and updated automatically to keep up with upstream versions. The images try to adhere to the following principles:
 
-We adhere to the [KISS principle](https://en.wikipedia.org/wiki/KISS_principle), logging to stdout, maintaining [one process per container](https://testdriven.io/tips/59de3279-4a2d-4556-9cd0-b444249ed31e/), avoiding tools like [s6-overlay](https://github.com/just-containers/s6-overlay), and building all images on top of [Alpine](https://hub.docker.com/_/alpine) or [Ubuntu](https://hub.docker.com/_/ubuntu).
+- Images are built upon a [Alpine](https://hub.docker.com/_/alpine) or [Ubuntu](https://hub.docker.com/_/ubuntu) base image.
+- The container can be run rootless.
+- No use of [s6-overlay](https://github.com/just-containers/s6-overlay).
+- Semantic versioning is available to specify exact versions to run.
+- The container filesystem must be able to be immutable.
 
-## Features
+## Available Images
 
-### Tag Immutability
+Images can be [browsed on the GitHub Packages page for this repo's packages](https://github.com/orgs/marcocondrache/packages?tab=packages&repo_name=container-images).
 
-Containers built here do not use immutable tags in the traditional sense, as seen with [linuxserver.io](https://fleet.linuxserver.io/) or [Bitnami](https://bitnami.com/stacks/containers). Instead, we insist on pinning to the `sha256` digest of the image. While this approach is less visually appealing, it ensures functionality and immutability.
+## Persistent data
 
-| Container                                                        | Immutable |
-| ---------------------------------------------------------------- | --------- |
-| `ghcr.io/home-operations/home-assistant:rolling`                 | ❌        |
-| `ghcr.io/home-operations/home-assistant:2025.5.1`                | ❌        |
-| `ghcr.io/home-operations/home-assistant:rolling@sha256:8053...`  | ✅        |
-| `ghcr.io/home-operations/home-assistant:2025.5.1@sha256:8053...` | ✅        |
-
-_If pinning an image to the `sha256` digest, tools like [Renovate](https://github.com/renovatebot/renovate) can update containers based on digest or version changes._
-
-### Rootless
-
-By default the majority of our containers run as a non-root user (`65534:65534`), you are able to change the user/group by updating your configuration files.
-
-#### Docker Compose
-
-```yaml
-services:
-    home-assistant:
-        image: ghcr.io/home-operations/home-assistant:2025.5.1@sha256:516ae5c85089b3f2960cf2a21dc3c105356969499964fabf0b0358e5f3a7e0a2
-        container_name: home-assistant
-        user: 1000:1000 # The data volume permissions must match this user:group
-        read_only: true # May require mounting in additional dirs as tmpfs
-        tmpfs:
-            - /tmp:rw
-        # ...
-```
-
-#### Kubernetes
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-    name: home-assistant
-# ...
-spec:
-    # ...
-    template:
-        # ...
-        spec:
-            containers:
-                - name: home-assistant
-                  image: ghcr.io/home-operations/home-assistant:2025.5.1@sha256:516ae5c85089b3f2960cf2a21dc3c105356969499964fabf0b0358e5f3a7e0a2
-                  securityContext: # May require mounting in additional dirs as emptyDir
-                      allowPrivilegeEscalation: false
-                      capabilities:
-                          drop:
-                              - ALL
-                      readOnlyRootFilesystem: true
-                  volumeMounts:
-                      - name: tmp
-                        mountPath: /tmp
-            # ...
-            securityContext:
-                runAsUser: 1000
-                runAsGroup: 1000
-                fsGroup: 1000 # (Requires CSI support)
-                fsGroupChangePolicy: OnRootMismatch # (Requires CSI support)
-            volumes:
-                - name: tmp
-                  emptyDir: {}
-            # ...
-# ...
-```
-
-### Passing Arguments to Applications
-
-Some applications only allow certain configurations via command-line arguments rather than environment variables. For such cases, refer to the Kubernetes documentation on [defining commands and arguments for a container](https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/). Then, specify the desired arguments as shown below:
-
-```yaml
-args:
-    - --port
-    - "8080"
-```
-
-### Configuration Volume
-
-For applications requiring persistent configuration data, the configuration volume is hardcoded to `/config` within the container. In most cases, this path cannot be changed.
-
-### Verify Image Signature
-
-These container images are signed using the [attest-build-provenance](https://github.com/actions/attest-build-provenance) action.
-
-To verify that the image was built by GitHub CI, use the following command:
-
-```sh
-gh attestation verify --repo home-operations/containers oci://ghcr.io/home-operations/${APP}:${TAG}
-```
-
-or by using [cosign](https://github.com/sigstore/cosign):
-
-```sh
-cosign verify-attestation --new-bundle-format --type slsaprovenance1 \
-    --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-    --certificate-identity-regexp "^https://github.com/home-operations/containers/.github/workflows/app-builder.yaml@refs/heads/main" \
-    ghcr.io/home-operations/${APP}:${TAG}
-```
-
-### Eschewed Features
-
-This repository does not support multiple "channels" for the same application. For example:
-
-- **Prowlarr**, **Radarr**, **Lidarr**, and **Sonarr** only publish the **develop** branch, not the **master** (stable) branch.
-- **qBittorrent** is only published with **LibTorrent 2.x**. See [this issue](https://github.com/home-operations/containers/issues/848) for more information.
-
-This approach ensures consistency and focuses on streamlined builds.
-
-## Contributing
-
-We encourage the use of official upstream container images whenever possible. However, contributing to this repository might make sense if:
-
-- The upstream application is **actively maintained**.
-- **And** one of the following applies:
-    - no official image exists.
-    - the official image does not support **multi-architecture builds**.
-    - the official image uses tools like **s6-overlay**, **gosu**, or other unconventional initialization mechanisms.
-    - does not tag releases.
+For applications that need to have persistent data the container will leverage a `/data` and/or a `/config` volume where these are necessary. These locations are hardcoded and not able to be changed in most cases.
 
 ## Deprecations
 
-Containers in this repository may be deprecated for the following reasons:
+Containers here can be **deprecated** at any point, this could be for any reason described below.
 
-1. The upstream application is **no longer actively maintained**.
-2. An **official upstream container exists** that aligns with this repository's mission statement.
-3. The **maintenance burden** is unsustainable, such as frequent build failures or instability.
+1. The upstream application is no longer actively developed.
+2. The upstream application has an official upstream container that fits within the goals of this project.
+3. The upstream application has been replaced with a better alternative.
+4. The maintenance burden of keeping the container here is too bothersome.
 
-**Note**: Deprecated containers will be announced with a release and remain available in the registry for 6 months before removal.
-
-## Credits
-
-This repository draws inspiration and ideas from the home-ops community, [hotio.dev](https://hotio.dev/), and [linuxserver.io](https://www.linuxserver.io/) contributors.
+> [!NOTE]
+> Deprecated containers will remained published to this repo for 6 months after which they will be pruned.
