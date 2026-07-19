@@ -22,7 +22,7 @@ FROM ${BASE_IMAGE}
 
 ARG VERSION
 # ROCm 6.3 torch group, straight from upstream's docling-serve-rocm-image target.
-ARG UV_SYNC_EXTRA_ARGS="--no-group pypi --group rocm --no-extra flash-attn"
+ARG UV_SYNC_EXTRA_ARGS="--no-group pypi --group rocm72 --no-extra flash-attn"
 
 USER 0
 WORKDIR /opt/app-root/src
