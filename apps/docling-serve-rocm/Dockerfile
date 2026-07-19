@@ -30,7 +30,9 @@ WORKDIR /opt/app-root/src
 COPY --from=mimalloc /opt/mimalloc/out/libmimalloc.so /usr/local/lib/libmimalloc.so
 
 RUN dnf -y install --best --nodocs --setopt=install_weak_deps=False dnf-plugins-core git \
-    && git clone --depth 1 --branch "v${VERSION}" https://github.com/docling-project/docling-serve.git . \
+    && git clone --depth 1 --branch "v${VERSION}" https://github.com/docling-project/docling-serve.git /tmp/docling-serve \
+    && cp -a /tmp/docling-serve/. /opt/app-root/src/ \
+    && rm -rf /tmp/docling-serve \
     && dnf config-manager --enable crb \
     && dnf -y update \
     && dnf install -y --best --nodocs --setopt=install_weak_deps=False $(cat os-packages.txt) \
